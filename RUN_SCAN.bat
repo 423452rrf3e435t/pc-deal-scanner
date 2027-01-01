@@ -6,7 +6,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 "%~dp0main.py"
+if exist "%~dp0.venv\Scripts\python.exe" (
+  "%~dp0.venv\Scripts\python.exe" "%~dp0main.py"
+) else (
+  py -3 "%~dp0main.py"
+)
 set "SCAN_EXIT=%ERRORLEVEL%"
 echo.
 if exist "%~dp0output\latest.html" (

@@ -6,7 +6,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 "%~dp0main.py" --watch
+if exist "%~dp0.venv\Scripts\python.exe" (
+  "%~dp0.venv\Scripts\python.exe" "%~dp0main.py" --watch
+) else (
+  py -3 "%~dp0main.py" --watch
+)
 if errorlevel 1 (
   echo ERROR: Watch mode stopped with an error.
   pause
