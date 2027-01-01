@@ -43,7 +43,21 @@ class ScannerTests(unittest.TestCase):
             tables = {row[0] for row in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )}
-        self.assertTrue({"listings", "price_history"}.issubset(tables))
+            schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
+        self.assertTrue({
+            "listings", "price_history", "listing_events", "crawl_queue",
+            "crawl_cache", "source_state", "notification_history",
+        }.issubset(tables))
+        self.assertEqual(schema_version, 4)
+
+    def test_scanner_log_rotates_without_growing_unbounded(self):
+        log = self.root / "output" / "scanner.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("x" * 40, encoding="utf-8")
+        with patch.object(scanner, "LOG_MAX_BYTES", 32):
+            scanner._record_log("INFO", "rotated")
+        self.assertEqual((self.root / "output" / "scanner.log.1").read_text(encoding="utf-8"), "x" * 40)
+        self.assertIn("INFO rotated", log.read_text(encoding="utf-8"))
 
     def test_empty_scan_creates_output_without_preexisting_directories(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -53,7 +67,7 @@ class ScannerTests(unittest.TestCase):
         contents = self.report.read_text(encoding="utf-8")
         self.assertIn("Total listings", contents)
         self.assertIn("No verified direct listings", contents)
-        self.assertIn("Search failures", contents)
+        self.assertIn("Failed requests", contents)
 
     def test_bing_redirect_decodes_destination(self):
         destination = "https://www.skelbiu.lt/skelbimai/geforce-rtx-4070-12345678.html"
@@ -102,8 +116,18 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(scanner.norm_model("ECC DDR5 64GB 4800MHz"), "ECC DDR5 64GB 4800MHZ")
         self.assertEqual(scanner.norm_model("AMD Ryzen 5 5500"), "RYZEN 5 5500")
         self.assertEqual(scanner.norm_model("Ryzen 5 5600G"), "RYZEN 5 5600G")
+        self.assertEqual(scanner.norm_model("MSI GeForce 3090 24GB"), "RTX 3090")
+        self.assertEqual(scanner.norm_model("NVIDIA 4070 Ti Super"), "RTX 4070 TI SUPER")
+        self.assertEqual(scanner.norm_model("NVIDIA RTX A6000 workstation GPU"), "RTX A6000")
+        self.assertEqual(scanner.norm_model("NVIDIA H100 Tensor Core GPU"), "NVIDIA H100")
+        self.assertEqual(scanner.norm_model("RTX 6000 Ada Generation"), "RTX 6000 ADA")
+        self.assertEqual(scanner.identify_category("NVIDIA H100 accelerator"), "GPU")
         self.assertEqual(scanner.norm_model("Intel Core i5-12400F"), "CORE I5-12400F")
+        self.assertEqual(scanner.norm_model("DDR3 ECC 16GB 1600MHz RDIMM"), "ECC DDR3 16GB 1600MHZ RDIMM")
+        self.assertEqual(scanner.norm_model("DDR4 32GB ECC RDIMM"), "ECC DDR4 32GB RDIMM")
         self.assertEqual(scanner.norm_model("Samsung 990 PRO 2TB SSD"), "SAMSUNG 990 PRO 2TB")
+        self.assertEqual(scanner.norm_model("Corsair RM850x power supply"), "CORSAIR RM850X")
+        self.assertEqual(scanner.norm_model("Noctua NH-D15 CPU cooler"), "NOCTUA NH-D15")
         self.assertNotEqual(
             scanner.norm_model("Samsung 990 PRO 1TB"),
             scanner.norm_model("Samsung 990 PRO 2TB"),
@@ -117,8 +141,13 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(scanner._condition("Pre-owned PC"), "Used")
         self.assertEqual(scanner._condition("For sale, details on request"), "Unknown")
         self.assertEqual(scanner.identify_category("Complete gaming PC with RTX 4070"), "Complete PC")
-        self.assertEqual(scanner.identify_category("EPYC server board with ECC"), "Server hardware")
+        self.assertEqual(scanner.identify_category("EPYC server board with ECC"), "Motherboard")
+        self.assertEqual(scanner.identify_category("ECC DDR3 16GB RDIMM"), "RAM")
+        self.assertEqual(scanner.identify_category("Dell rack server"), "Server system")
         self.assertEqual(scanner.identify_category("WD Black SN850X NVMe SSD"), "Storage")
+        self.assertEqual(scanner.identify_category("NVIDIA RTX A6000 enterprise graphics card"), "GPU")
+        self.assertEqual(scanner.identify_manufacturer("Used MSI GeForce RTX 3090"), "MSI")
+        self.assertEqual(scanner.identify_completeness("Gaming PC without GPU"), "Incomplete")
 
     def test_expired_listing_response_is_rejected(self):
         url = "https://www.skelbiu.lt/skelbimai/geforce-rtx-4070-12345678.html"
@@ -228,11 +257,146 @@ class ScannerTests(unittest.TestCase):
                 "model": "RTX 4070", "condition": "Incomplete", "price_eur": 100,
                 "url": "https://skelbiu.lt/skelbimai/incomplete-12345679.html",
             },
+            {
+                "model": "RTX 4070", "category": "GPU", "condition": "Used",
+                "completeness": "Incomplete", "price_eur": 100,
+                "url": "https://ss.lv/msg/lv/electronics/computers/pc/incomplete123.html",
+            },
         ]
         with patch.object(scanner, "load_benchmarks", return_value={("RTX 4070", "Damaged"): 500}):
             scanner.verdicts(items)
-        self.assertEqual([item["verdict"] for item in items], ["NEEDS VERIFICATION"] * 2)
+        self.assertEqual([item["verdict"] for item in items], ["NEEDS VERIFICATION"] * 3)
         self.assertTrue(all(item.get("comparison_note") for item in items))
+
+    def test_components_are_not_comparables_for_complete_systems(self):
+        items = [
+            {
+                "url": "https://ss.lv/msg/lv/electronics/computers/pc/gpu123.html",
+                "title": "Used RTX 4070 graphics card",
+                "model": "RTX 4070",
+                "category": "GPU",
+                "condition": "Used",
+                "price_eur": 500,
+                "marketplace": "ss.lv",
+            },
+            {
+                "url": "https://www.skelbiu.lt/skelbimai/gaming-pc-12345678.html",
+                "title": "Complete gaming PC with RTX 4070",
+                "model": "RTX 4070",
+                "category": "Complete PC",
+                "condition": "Used",
+                "price_eur": 500,
+                "marketplace": "skelbiu.lt",
+            },
+        ]
+        with patch.object(
+            scanner, "load_benchmarks",
+            return_value={("GPU", "RTX 4070", "Used"): 1000},
+        ):
+            scanner.verdicts(items)
+        self.assertEqual(items[0]["verdict"], "EXCELLENT DEAL")
+        self.assertEqual(items[1]["verdict"], "NEEDS VERIFICATION")
+        self.assertFalse(items[1]["comparison_eligible"])
+
+    def test_exact_system_models_are_compared_and_persisted_separately(self):
+        listings = [
+            ("https://www.skelbiu.lt/skelbimai/dell-3660-12345678.html", 800, "skelbiu.lt", "Dell Precision 3660"),
+            ("https://www.vinted.lt/items/123456789012345", 1000, "vinted.lt", "Dell Precision 3660"),
+            ("https://www.olx.pl/d/oferta/dell-3660-ID123Abc.html", 1100, "olx.pl", "Dell Precision 3660"),
+            ("https://ss.lv/msg/lv/electronics/computers/pc/dell3660.html", 1200, "ss.lv", "Dell Precision 3660"),
+            ("https://www.osta.ee/dell-3680-12345678.html", 700, "osta.ee", "Dell Precision 3680"),
+        ]
+        items = [{
+            "url": url,
+            "title": "Complete workstation with RTX 4070",
+            "model": "RTX 4070",
+            "category": "Complete PC",
+            "system_model_exact": system_model,
+            "condition": "Used",
+            "price_eur": price,
+            "marketplace": market,
+            "availability": "Listing page reachable",
+            "age_days": 1,
+        } for url, price, market, system_model in listings]
+        with patch.object(scanner, "load_benchmarks", return_value={}):
+            scanner.verdicts(items)
+        self.assertEqual(items[0]["model"], "SYSTEM DELL PRECISION 3660")
+        self.assertEqual(items[0]["verdict"], "GOOD DEAL")
+        self.assertEqual(items[-1]["verdict"], "NEEDS VERIFICATION")
+        scanner.save([items[0]])
+        persisted = scanner.load_recent_listings([], 90)
+        self.assertEqual(persisted[0]["system_model_exact"], "DELL PRECISION 3660")
+
+    def test_manual_csv_import_is_local_and_rejects_invalid_urls(self):
+        manual_file = self.root / "manual_listings.csv"
+        manual_file.write_text(
+            "url,title,model,category,condition,price,currency,system_model_exact\n"
+            "https://ss.lv/msg/lv/electronics/computers/pc/abc123.html,Used RTX 3090,RTX 3090,GPU,Used,280,EUR,\n"
+            "https://www.bing.com/search?q=rtx,Not a listing,RTX 3090,GPU,Used,1,EUR,\n",
+            encoding="utf-8",
+        )
+
+        def empty_crawl(_config, _database):
+            return SimpleNamespace(
+                items=[], errors=[], marketplace_status={}, duplicate_count=0,
+                search_failures=0,
+            )
+
+        with patch.object(scanner.requests, "get") as request, \
+                contextlib.redirect_stdout(io.StringIO()):
+            items = scanner.run_once(
+                config={
+                    "search_queries": [],
+                    "crawl": {"enabled": False},
+                    "manual_listings_file": "manual_listings.csv",
+                },
+                crawler_fn=empty_crawl,
+            )
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["model"], "RTX 3090")
+        self.assertEqual(items[0]["price_eur"], 280)
+        self.assertEqual(items[0]["availability"], "User-provided link; not fetched by the scanner.")
+        self.assertTrue(items[0]["manual_entry"])
+        request.assert_not_called()
+        with contextlib.closing(sqlite3.connect(self.db)) as connection:
+            manual_entry = connection.execute(
+                "SELECT manual_entry FROM listings WHERE url=?", (items[0]["url"],)
+            ).fetchone()[0]
+        self.assertEqual(manual_entry, 1)
+        report = self.report.read_text(encoding="utf-8")
+        self.assertIn("manual-import", report)
+        self.assertIn("invalid or unsupported direct listing URL", report)
+
+    def test_report_contains_confidence_evidence_and_history_sparkline(self):
+        scanner.make_report(
+            [{
+                "url": "https://www.olx.pl/d/oferta/rtx-4070-ID123Abc.html",
+                "title": "Used MSI RTX 4070",
+                "model": "RTX 4070",
+                "manufacturer": "MSI",
+                "category": "GPU",
+                "marketplace": "olx.pl",
+                "country": "Poland",
+                "condition": "Used",
+                "verdict": "GOOD DEAL",
+                "deal_score": 80,
+                "confidence": "Medium",
+                "confidence_reason": "Three exact-model comparisons",
+                "comparison_note": "€300 is below the median.",
+                "availability": "Listing page reachable",
+                "price_eur": 300,
+                "price_history": [400, 350, 300],
+                "age_days": 2,
+            }],
+            "2027-01-01T00:00:00+00:00",
+            [],
+        )
+        report = self.report.read_text(encoding="utf-8")
+        self.assertIn("Confidence &amp; evidence", report)
+        self.assertIn("Three exact-model comparisons", report)
+        self.assertIn("<svg class=\"sparkline\"", report)
+        self.assertIn('id="minScore"', report)
+        self.assertIn('id="maxAge"', report)
 
     def test_database_price_history_and_change_detection(self):
         url = "https://www.skelbiu.lt/skelbimai/rtx-4070-12345678.html"
@@ -300,6 +464,31 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(listings, [("https://skelbiu.lt/skelbimai/rtx-4070-12345678.html", None)])
         self.assertEqual(history, 2)
 
+    def test_database_migrates_review_url_on_existing_source_state(self):
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.closing(sqlite3.connect(self.db)) as connection, connection:
+            connection.execute("""
+                CREATE TABLE source_state (
+                    source TEXT PRIMARY KEY,
+                    last_attempt_at TEXT,
+                    last_request_at TEXT,
+                    last_success_at TEXT,
+                    status TEXT NOT NULL,
+                    last_error TEXT
+                )
+            """)
+            connection.execute(
+                "INSERT INTO source_state(source,status) VALUES('ss.lv','manual_attention')"
+            )
+        scanner.setup_db()
+        with contextlib.closing(sqlite3.connect(self.db)) as connection:
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(source_state)")}
+            state = connection.execute(
+                "SELECT status,review_url FROM source_state WHERE source='ss.lv'"
+            ).fetchone()
+        self.assertIn("review_url", columns)
+        self.assertEqual(state, ("manual_attention", None))
+
     def test_offline_scan_continues_after_partial_search_failure(self):
         urls = [
             "https://www.skelbiu.lt/skelbimai/rtx-4070-12345678.html",
@@ -358,7 +547,7 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(query_count, 5)
         self.assertEqual(len(items), 4)
         contents = self.report.read_text(encoding="utf-8")
-        self.assertIn("Search failures<b>1</b>", contents)
+        self.assertIn("Failed requests<b>1</b>", contents)
         self.assertIn("Total listings<b>4</b>", contents)
         self.assertIn("Duplicates removed<b>1</b>", contents)
         self.assertIn("Marketplace search status", contents)
@@ -384,7 +573,7 @@ class ScannerTests(unittest.TestCase):
                     sleep_fn=lambda _: None,
                 )
         report = self.report.read_text(encoding="utf-8")
-        self.assertIn("Search failures<b>2</b>", report)
+        self.assertIn("Failed requests<b>2</b>", report)
         self.assertIn("Search blocked/failed", report)
 
     def test_report_filters_and_real_report_has_no_simulation_banner(self):
@@ -421,16 +610,18 @@ class ScannerTests(unittest.TestCase):
             timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("PC Deal Scanner 2.0.0", result.stdout)
+        self.assertIn("PC Deal Scanner 3.0.0", result.stdout)
 
     def test_windows_launchers_use_project_root_and_local_environment(self):
-        for launcher in ("INSTALL.bat", "RUN_SCAN.bat", "WATCH.bat"):
+        for launcher in ("INSTALL.bat", "RUN_SCAN.bat", "WATCH.bat", "STOP.bat", "ENABLE_STARTUP.bat"):
             text = (REPO_ROOT / launcher).read_text(encoding="utf-8")
             with self.subTest(launcher=launcher):
                 self.assertIn("%~dp0", text)
                 self.assertIn("pause", text.lower())
         self.assertIn(".venv\\Scripts\\python.exe", (REPO_ROOT / "INSTALL.bat").read_text(encoding="utf-8"))
         self.assertIn("if exist", (REPO_ROOT / "RUN_SCAN.bat").read_text(encoding="utf-8").lower())
+        self.assertIn("exit /b 0", (REPO_ROOT / "WATCH.bat").read_text(encoding="utf-8").lower())
+        self.assertIn("schtasks /Delete", (REPO_ROOT / "DISABLE_STARTUP.bat").read_text(encoding="utf-8"))
 
     def test_watch_continues_after_cycle_failure_until_interrupted(self):
         with patch.object(scanner, "_load_config", return_value={"scan_interval_minutes": 1}), \

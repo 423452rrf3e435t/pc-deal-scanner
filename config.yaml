@@ -1,87 +1,96 @@
 scan_interval_minutes: 30
-max_results_per_query: 15
-request_timeout_seconds: 18
-listing_delay_seconds: 0.25
-query_delay_seconds: 0.5
+request_timeout_seconds: 20
 min_comparables: 3
 max_listing_age_days: 90
-user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+manual_listings_file: manual_listings.csv
 currencies:
   EUR: 1.0
   PLN: 0.232
   USD: 0.92
-search_queries:
-  # Lithuania is searched first. Each topic includes new and used listings.
-  - country: Lithuania
-    marketplace: skelbiu.lt
-    query: 'site:skelbiu.lt/skelbimai (RTX GeForce Radeon RX graphics card GPU vaizdo plokštė vaizdo plokste) (new OR used OR naudota)'
-  - country: Lithuania
-    marketplace: skelbiu.lt
-    query: 'site:skelbiu.lt/skelbimai (Intel Core Ryzen EPYC Xeon Threadripper CPU processor procesorius) (new OR used OR naudotas)'
-  - country: Lithuania
-    marketplace: skelbiu.lt
-    query: 'site:skelbiu.lt/skelbimai (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR naudota)'
-  - country: Lithuania
-    marketplace: skelbiu.lt
-    query: 'site:skelbiu.lt/skelbimai (NVMe SATA SSD HDD hard drive) (new OR used OR naudotas)'
-  - country: Lithuania
-    marketplace: skelbiu.lt
-    query: 'site:skelbiu.lt/skelbimai (PSU power supply cooler case gaming PC server workstation) (new OR used OR naudotas)'
-  - country: Lithuania
-    marketplace: vinted.lt
-    query: 'site:vinted.lt/items (RTX GeForce Radeon GPU graphics card vaizdo plokštė) (new OR used)'
-  - country: Lithuania
-    marketplace: vinted.lt
-    query: 'site:vinted.lt/items (Intel Core Ryzen EPYC Xeon CPU processor) (new OR used)'
-  - country: Lithuania
-    marketplace: vinted.lt
-    query: 'site:vinted.lt/items (DDR4 DDR5 ECC RAM motherboard NVMe SSD HDD server) (new OR used)'
-  - country: Lithuania
-    marketplace: vinted.lt
-    query: 'site:vinted.lt/items (power supply PSU cooler case gaming PC workstation) (new OR used)'
-  # Country order is intentional: Latvia, Estonia, then Poland.
-  - country: Latvia
-    marketplace: ss.lv
-    query: 'site:ss.lv/msg/lv (RTX GeForce Radeon RX graphics card GPU videokarte) (new OR used OR lietota)'
-  - country: Latvia
-    marketplace: ss.lv
-    query: 'site:ss.lv/msg/lv (Intel Core Ryzen EPYC Xeon Threadripper CPU processor) (new OR used OR lietots)'
-  - country: Latvia
-    marketplace: ss.lv
-    query: 'site:ss.lv/msg/lv (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR lietota)'
-  - country: Latvia
-    marketplace: ss.lv
-    query: 'site:ss.lv/msg/lv (NVMe SATA SSD HDD hard drive) (new OR used OR lietots)'
-  - country: Latvia
-    marketplace: ss.lv
-    query: 'site:ss.lv/msg/lv (PSU power supply cooler case gaming PC server workstation) (new OR used OR lietots)'
-  - country: Estonia
-    marketplace: osta.ee
-    query: 'site:osta.ee (RTX GeForce Radeon RX graphics card GPU videokaart) (new OR used OR kasutatud)'
-  - country: Estonia
-    marketplace: osta.ee
-    query: 'site:osta.ee (Intel Core Ryzen EPYC Xeon Threadripper CPU processor) (new OR used OR kasutatud)'
-  - country: Estonia
-    marketplace: osta.ee
-    query: 'site:osta.ee (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR kasutatud)'
-  - country: Estonia
-    marketplace: osta.ee
-    query: 'site:osta.ee (NVMe SATA SSD HDD hard drive) (new OR used OR kasutatud)'
-  - country: Estonia
-    marketplace: osta.ee
-    query: 'site:osta.ee (PSU power supply cooler case gaming PC server workstation) (new OR used OR kasutatud)'
-  - country: Poland
-    marketplace: olx.pl
-    query: 'site:olx.pl/d/oferta (RTX GeForce Radeon RX graphics card GPU karta graficzna) (new OR used OR używana)'
-  - country: Poland
-    marketplace: olx.pl
-    query: 'site:olx.pl/d/oferta (Intel Core Ryzen EPYC Xeon Threadripper CPU procesor) (new OR used OR używany)'
-  - country: Poland
-    marketplace: olx.pl
-    query: 'site:olx.pl/d/oferta (DDR4 DDR5 ECC RAM pamięć motherboard płyta serwerowa) (new OR used)'
-  - country: Poland
-    marketplace: olx.pl
-    query: 'site:olx.pl/d/oferta (NVMe SATA SSD HDD dysk twardy) (new OR used)'
-  - country: Poland
-    marketplace: olx.pl
-    query: 'site:olx.pl/d/oferta (PSU zasilacz cooler obudowa gaming PC serwer workstation) (new OR used)'
+
+crawl:
+  enabled: true
+  user_agent: "PCDealScanner/3.0 (+https://github.com/423452rrf3e435t/pc-deal-scanner)"
+  request_timeout_seconds: 20
+  max_retries: 2
+  backoff_seconds: 4
+  max_response_bytes: 4000000
+  max_connections: 8
+  max_search_pages_per_run: 12
+  max_listing_details_per_run: 10
+  max_pages_per_query: 3
+  listing_refresh_hours: 24
+  model_watchlist:
+    - RTX 3090
+    - RTX 4070 Ti Super
+    - RX 7900 XTX
+    - Ryzen 7 7800X3D
+    - Core i7-14700K
+    - ECC DDR5 64GB
+    - EPYC 9654
+    - Xeon Gold 6430
+  category_queries:
+    GPUs:
+      - videokarte
+      - grafiskā karte
+      - graphics card
+      - GeForce
+      - Radeon
+      - NVIDIA
+    CPUs:
+      - procesors
+      - Intel Core
+      - AMD Ryzen
+      - Threadripper
+    Memory:
+      - DDR4
+      - DDR5
+      - ECC RAM
+      - servera atmiņa
+    Motherboards:
+      - mātesplate
+      - servera plate
+      - motherboard
+    Storage:
+      - NVMe SSD
+      - SATA SSD
+      - cietais disks
+      - HDD
+    Other components and systems:
+      - barošanas bloks
+      - datora dzesētājs
+      - datora korpuss
+      - gaming dators
+      - serveris
+      - workstation
+
+marketplaces:
+  skelbiu.lt:
+    enabled: false
+  vinted.lt:
+    enabled: false
+  ss.lv:
+    enabled: true
+    confirm_manual_review: false
+    interval_minutes: 60
+    concurrency: 1
+    min_interval_seconds: 3
+    max_pages_per_query: 3
+  osta.ee:
+    enabled: false
+  olx.pl:
+    enabled: false
+
+desktop_notifications:
+  enabled: false
+  minimum_verdict: EXCELLENT DEAL
+  minimum_deal_score: 80
+  maximum_price_eur: null
+  categories: []
+  marketplaces: []
+  repeat_after_hours: 72
+  max_per_scan: 3
+
+verification_notifications:
+  enabled: true
+  repeat_after_hours: 24
