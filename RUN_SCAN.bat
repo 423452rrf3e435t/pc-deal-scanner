@@ -1,7 +1,20 @@
 @echo off
+setlocal
 cd /d "%~dp0"
-py -3 main.py
+if errorlevel 1 (
+  echo ERROR: Could not change to the project folder: "%~dp0"
+  pause
+  exit /b 1
+)
+py -3 "%~dp0main.py"
+set "SCAN_EXIT=%ERRORLEVEL%"
 echo.
-echo Report: output\latest.html
-start "" "%~dp0output\latest.html"
+if exist "%~dp0output\latest.html" (
+  echo Report: "%~dp0output\latest.html"
+  start "" "%~dp0output\latest.html"
+) else (
+  echo ERROR: The scan did not create output\latest.html.
+  if not "%SCAN_EXIT%"=="0" echo Scanner exited with code %SCAN_EXIT%.
+)
 pause
+exit /b %SCAN_EXIT%

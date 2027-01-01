@@ -1,23 +1,87 @@
 scan_interval_minutes: 30
-max_results_per_query: 20
-request_timeout_seconds: 20
+max_results_per_query: 15
+request_timeout_seconds: 18
+listing_delay_seconds: 0.25
+query_delay_seconds: 0.5
+min_comparables: 3
+max_listing_age_days: 90
 user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
 currencies:
-  PLN: 0.232
   EUR: 1.0
-  USD: 0.96
+  PLN: 0.232
+  USD: 0.92
 search_queries:
-  - 'site:skelbiu.lt/skelbimai RTX 5090 OR RTX 5080 OR RTX 4090 OR RTX 3090'
-  - 'site:skelbiu.lt/skelbimai RTX 5070 Ti OR RTX 5070 OR RTX 4080 OR RTX 4070'
-  - 'site:skelbiu.lt/skelbimai Ryzen 9 OR Ryzen 7 OR Ryzen 5'
-  - 'site:skelbiu.lt/skelbimai DDR5 RAM motherboard SSD NVMe PSU'
-  - 'site:vinted.lt/items RTX graphics card GPU'
-  - 'site:vinted.lt/items Ryzen processor CPU'
-  - 'site:vinted.lt/items DDR5 RAM motherboard SSD'
-  - 'site:ss.lv/msg/lv/electronics/computers/completing-pc RTX 3090 OR RTX 4090 OR RTX 4080'
-  - 'site:ss.lv/msg/lv/electronics/computers/completing-pc Ryzen CPU DDR5'
-  - 'site:olx.pl/d/oferta/ karta graficzna RTX 3090 OR RTX 4070 OR RTX 5070'
-  - 'site:olx.pl/d/oferta/ Ryzen 7 OR Ryzen 9 procesor'
-  - 'site:osta.ee RTX graphics card GPU computer components'
-  - 'used server GPU RTX A6000 A5000 3090 Europe listing'
-  - 'used workstation server DDR5 ECC RAM EPYC Xeon motherboard Europe'
+  # Lithuania is searched first. Each topic includes new and used listings.
+  - country: Lithuania
+    marketplace: skelbiu.lt
+    query: 'site:skelbiu.lt/skelbimai (RTX GeForce Radeon RX graphics card GPU vaizdo plokštė vaizdo plokste) (new OR used OR naudota)'
+  - country: Lithuania
+    marketplace: skelbiu.lt
+    query: 'site:skelbiu.lt/skelbimai (Intel Core Ryzen EPYC Xeon Threadripper CPU processor procesorius) (new OR used OR naudotas)'
+  - country: Lithuania
+    marketplace: skelbiu.lt
+    query: 'site:skelbiu.lt/skelbimai (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR naudota)'
+  - country: Lithuania
+    marketplace: skelbiu.lt
+    query: 'site:skelbiu.lt/skelbimai (NVMe SATA SSD HDD hard drive) (new OR used OR naudotas)'
+  - country: Lithuania
+    marketplace: skelbiu.lt
+    query: 'site:skelbiu.lt/skelbimai (PSU power supply cooler case gaming PC server workstation) (new OR used OR naudotas)'
+  - country: Lithuania
+    marketplace: vinted.lt
+    query: 'site:vinted.lt/items (RTX GeForce Radeon GPU graphics card vaizdo plokštė) (new OR used)'
+  - country: Lithuania
+    marketplace: vinted.lt
+    query: 'site:vinted.lt/items (Intel Core Ryzen EPYC Xeon CPU processor) (new OR used)'
+  - country: Lithuania
+    marketplace: vinted.lt
+    query: 'site:vinted.lt/items (DDR4 DDR5 ECC RAM motherboard NVMe SSD HDD server) (new OR used)'
+  - country: Lithuania
+    marketplace: vinted.lt
+    query: 'site:vinted.lt/items (power supply PSU cooler case gaming PC workstation) (new OR used)'
+  # Country order is intentional: Latvia, Estonia, then Poland.
+  - country: Latvia
+    marketplace: ss.lv
+    query: 'site:ss.lv/msg/lv (RTX GeForce Radeon RX graphics card GPU videokarte) (new OR used OR lietota)'
+  - country: Latvia
+    marketplace: ss.lv
+    query: 'site:ss.lv/msg/lv (Intel Core Ryzen EPYC Xeon Threadripper CPU processor) (new OR used OR lietots)'
+  - country: Latvia
+    marketplace: ss.lv
+    query: 'site:ss.lv/msg/lv (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR lietota)'
+  - country: Latvia
+    marketplace: ss.lv
+    query: 'site:ss.lv/msg/lv (NVMe SATA SSD HDD hard drive) (new OR used OR lietots)'
+  - country: Latvia
+    marketplace: ss.lv
+    query: 'site:ss.lv/msg/lv (PSU power supply cooler case gaming PC server workstation) (new OR used OR lietots)'
+  - country: Estonia
+    marketplace: osta.ee
+    query: 'site:osta.ee (RTX GeForce Radeon RX graphics card GPU videokaart) (new OR used OR kasutatud)'
+  - country: Estonia
+    marketplace: osta.ee
+    query: 'site:osta.ee (Intel Core Ryzen EPYC Xeon Threadripper CPU processor) (new OR used OR kasutatud)'
+  - country: Estonia
+    marketplace: osta.ee
+    query: 'site:osta.ee (DDR4 DDR5 ECC RAM memory motherboard server board) (new OR used OR kasutatud)'
+  - country: Estonia
+    marketplace: osta.ee
+    query: 'site:osta.ee (NVMe SATA SSD HDD hard drive) (new OR used OR kasutatud)'
+  - country: Estonia
+    marketplace: osta.ee
+    query: 'site:osta.ee (PSU power supply cooler case gaming PC server workstation) (new OR used OR kasutatud)'
+  - country: Poland
+    marketplace: olx.pl
+    query: 'site:olx.pl/d/oferta (RTX GeForce Radeon RX graphics card GPU karta graficzna) (new OR used OR używana)'
+  - country: Poland
+    marketplace: olx.pl
+    query: 'site:olx.pl/d/oferta (Intel Core Ryzen EPYC Xeon Threadripper CPU procesor) (new OR used OR używany)'
+  - country: Poland
+    marketplace: olx.pl
+    query: 'site:olx.pl/d/oferta (DDR4 DDR5 ECC RAM pamięć motherboard płyta serwerowa) (new OR used)'
+  - country: Poland
+    marketplace: olx.pl
+    query: 'site:olx.pl/d/oferta (NVMe SATA SSD HDD dysk twardy) (new OR used)'
+  - country: Poland
+    marketplace: olx.pl
+    query: 'site:olx.pl/d/oferta (PSU zasilacz cooler obudowa gaming PC serwer workstation) (new OR used)'

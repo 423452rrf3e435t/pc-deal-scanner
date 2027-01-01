@@ -1,36 +1,35 @@
 # PC Deal Scanner (Windows)
 
-A local scanner for second-hand and new PC hardware listings. It searches public marketplace search results, extracts direct listing URLs and prices where possible, compares asking prices against comparable listings found in the same scan, and writes a local HTML report + SQLite history.
+A local Python scanner for new and used PC hardware listings on Skelbiu.lt, Vinted.lt, SS.lv, Osta.ee and OLX.pl. It searches Lithuania first, then Latvia, Estonia and Poland; keeps only recognized direct listing URLs; stores observations in SQLite; and writes a dark browser dashboard to `output\latest.html` after each run, including scans with no results.
 
-## Important limitations
-- Marketplace HTML and anti-bot rules change. A source may temporarily fail or return incomplete results.
-- It does not bypass logins, CAPTCHAs, access controls, or private Marketplace pages.
-- A listing is only called a **good deal** when enough comparable listings were found or you supplied a benchmark. Otherwise it says **Needs comparison** rather than inventing a verdict.
-- Prices and listing availability must be checked on the seller's page before purchase. Shipping, buyer protection, condition, scams and GPU defects are not fully inferable from a listing title.
+## Install and run
 
-## Install (Windows 10/11)
-1. Install Python 3.11+ from https://www.python.org/downloads/ (enable **Add Python to PATH**).
-2. Extract this ZIP to a folder, e.g. `C:\PC-Deal-Scanner`.
-3. Double-click `INSTALL.bat`.
-4. Edit `config.yaml` if you want to add/remove search terms or marketplaces.
-5. Double-click `RUN_SCAN.bat` for one scan, or `WATCH.bat` for repeated scans every 30 minutes.
-6. Open `output\latest.html`.
+1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and enable **Add Python to PATH**.
+2. Extract the project folder anywhere on Windows.
+3. Double-click `INSTALL.bat` once to install the Python packages.
+4. Double-click `RUN_SCAN.bat` for a single scan. It opens the report only if it exists.
+5. Double-click `WATCH.bat` for repeat scans; it stays active until Ctrl+C.
 
-## What it searches
-Default public web search queries cover Skelbiu.lt, Vinted.lt, SS.lv, OLX.pl and Osta.ee. Bing tracking redirects are decoded and only recognized direct listing URL patterns are accepted; homepage/category/search-engine links are discarded. Search engines may not index every listing.
+The launchers change to their own project directory, so they also work when launched from a shortcut or another current directory. Output and database folders are created automatically. You can also run `py -3 main.py` or `py -3 main.py --watch` from a terminal in the project folder. Edit `config.yaml` to change search queries, timeouts, intervals or exchange rates.
 
-## How deal scoring works
-1. The scanner groups listings by detected model (e.g. RTX 4070, Ryzen 7 3700X).
-2. If at least 3 prices are found for the same model in the same currency, it compares each price to the median. Under 75% of median = **Good deal**; 75–90% = **Worth checking**; otherwise **Fair/expensive**.
-3. You can provide `benchmarks.csv` with your own reference prices. A listing below 75% of the benchmark is **Good deal**.
-4. Results with no comparable price data are marked **Needs comparison**. This is intentional: no fake bargain claims.
+## Search coverage and limitations
 
-## Files
-- `config.yaml`: search terms, marketplaces, scan interval.
-- `benchmarks.csv`: optional reference prices (model,currency,reference_price).
-- `output/latest.html`: latest report.
-- `data/listings.sqlite3`: local listing history.
-- `RUN_SCAN.bat`, `WATCH.bat`, `INSTALL.bat`: Windows launchers.
+The default query set covers GPUs (NVIDIA and AMD), Intel and Ryzen CPUs, DDR4/DDR5 and ECC memory, motherboards, NVMe/SATA SSDs and HDDs, power supplies, coolers, cases, gaming PCs, servers, workstations, EPYC/Xeon and enterprise components. Search-engine indexing and marketplace public pages vary; a search failure is reported without stopping the rest of the scan. The scanner does not bypass logins, CAPTCHAs or access restrictions. A direct URL that the marketplace blocks from automated reading is marked for manual verification, not discarded as proven-invalid.
 
-## Notes
-The scanner uses search-engine result pages as discovery sources. It does not promise complete marketplace coverage. If Bing changes its markup or blocks requests, the scan may return zero listings; it will no longer mistake Bing redirect links for listings. Vinted and other sites may hide prices or block automated page reads; such rows are retained as price-unverified rather than guessed.
+Marketplace URL shapes and page status are checked before a row is linked. Bing click-through redirects are decoded, then the destination is validated against a direct listing pattern on one of the five allowed domains. Home, category, search, unrelated and demonstrably expired/sold listings are not reported as active candidates. Marketplace markup can change, so the set of accepted URL shapes may need future maintenance.
+
+## Deal ratings and data
+
+Only explicitly currency-marked prices are extracted. Amounts are normalized to EUR using `config.yaml` exchange rates (PLN is supported). The scanner rates only recognized exact model matches in the same stated condition. It needs at least three other same-model, same-condition listings spanning two marketplaces, or a condition-specific benchmark, before assigning a price verdict. Similar-but-different hardware (for example RTX 4070 Ti and RTX 4070) is not grouped. A very low price is marked **SUSPICIOUS** rather than celebrated; unclear condition, missing price/model, stale listing, or insufficient comparables result in **NEEDS VERIFICATION**. Price history is shown after repeat scans.
+
+The dashboard lists total results, good/excellent deal count, query failures, EUR price, condition, rating, marketplace and available price history. Manually verify exact specification, seller, condition, shipping, availability and payment protection before buying. Ratings are screening signals, not guarantees.
+
+`benchmarks.csv` supports manually reviewed prices with columns `model,currency,reference_price,condition`; condition must be `New` or `Used`. Benchmarks are only applied to the exact uppercase model key and condition. Local state is stored in `data\listings.sqlite3`; the latest report and scan log are under `output\`.
+
+## Tests
+
+Run the offline test suite from the project folder:
+
+```powershell
+py -3 -m unittest discover -s tests -v
+```
