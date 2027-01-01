@@ -1,74 +1,61 @@
-# PC Deal Scanner
+# PC Deal Scanner 2.0.0
 
-**A Windows-focused project for finding PC hardware listings across Baltic and Polish marketplaces.**
+**A cautious Windows scanner for PC hardware listings across the Baltic states and Poland.**
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/423452rrf3e435t/pc-deal-scanner?display_name=tag)](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/latest)
 
-> **Windows download:** [Open Releases and download the latest `PC-Deal-Scanner-Windows.zip`](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/latest).
->
-> The default branch is a simple landing page: the project files and Windows package are distributed in Releases.
+## Download
+
+[**Download PC-Deal-Scanner-Windows-v2.0.0.zip**](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v2.0.0/PC-Deal-Scanner-Windows-v2.0.0.zip) · [Browse all releases](https://github.com/423452rrf3e435t/pc-deal-scanner/releases)
+
+The `main` branch is intentionally a clean landing page with only this README and the MIT license. The complete application, configuration, tests, and Windows package are published in GitHub Releases.
 
 ## What it does
 
-PC Deal Scanner searches public web results for PC hardware listings, extracts listing details when available, applies a cautious price-comparison heuristic, and is designed to create a local HTML dashboard with SQLite history.
+PC Deal Scanner searches public Bing results, keeps only recognized direct listing URLs, extracts listing details when accessible, and creates a local dark HTML dashboard with EUR-normalized prices and SQLite price history. It records per-source search results and failures instead of claiming a marketplace is available when it cannot verify that.
 
-### Marketplace coverage
+### Supported marketplaces
 
 | Marketplace | Country |
 |---|---|
-| [Skelbiu.lt](https://www.skelbiu.lt/) | Lithuania |
+| [Skelbiu.lt](https://www.skelbiu.lt/) | Lithuania (searched first) |
 | [Vinted.lt](https://www.vinted.lt/) | Lithuania |
 | [SS.lv](https://www.ss.lv/) | Latvia |
 | [Osta.ee](https://www.osta.ee/) | Estonia |
 | [OLX.pl](https://www.olx.pl/) | Poland |
 
-Searches use public Bing results. Coverage depends on search indexing and marketplace page access; listings are not guaranteed to appear.
+### Hardware
 
-### Hardware search categories
+Searches cover NVIDIA and AMD graphics cards; Intel Core, Ryzen, EPYC, and Xeon processors; DDR4/DDR5 and ECC RAM; motherboards and server boards; NVMe/SATA SSDs and HDDs; power supplies, coolers, cases, complete gaming PCs, servers, workstations, and enterprise components.
 
-The project’s search terms and model recognizer cover NVIDIA RTX graphics cards, selected AMD Radeon cards, Ryzen and Intel processors, DDR4/DDR5 and ECC memory, motherboards, SSD/NVMe storage, power supplies, and selected server/workstation hardware such as EPYC and Xeon components. Exact query coverage can vary by marketplace.
+## Version 2.0.0
 
-## Deal scoring
+The upgrade adds SQLite migration and price history, canonical listing deduplication, stricter URL and Bing-redirect validation, more hardware model recognition, per-marketplace search reporting, partial-failure handling, and an interactive dashboard with filters and sorting. Windows launchers create and use a project-local Python environment. The release includes an offline automated test suite.
 
-The current package uses a simple heuristic: recognized models are grouped by model text and currency; prices are compared with an optional user benchmark or, when at least three prices are present, the same-scan median. Prices at or below 75% of the reference are labeled **Good deal**, up to 90% **Worth checking**, up to 110% **Fair price**, and higher prices **Expensive**. Missing comparison data is marked **Needs comparison**; missing prices are **Price unverified**.
+## Deal ratings
 
-This is not a verified appraisal. Model recognition is approximate, and condition, exact specifications, seller reliability, availability, shipping, and hardware health need independent checking before purchase.
+Comparisons require the same recognized model and condition. The reference is a configured condition-specific benchmark or a median from at least three other exact-model listings across two or more marketplaces. Stale, unclear, damaged, incomplete, or poorly supported listings require manual verification; unusually low prices are marked **SUSPICIOUS** rather than treated as bargains. EUR conversion rates, including PLN, are configurable.
 
-## Windows setup
+Ratings are screening hints, not appraisals. Verify item condition, exact specifications, seller, availability, shipping, and payment protections yourself.
 
-1. Download the latest Windows ZIP from [Releases](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/latest) and extract it.
-2. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/), with **Add Python to PATH** enabled.
-3. Run `INSTALL.bat` from the extracted folder.
-4. `RUN_SCAN.bat` starts a single scan; `WATCH.bat` starts repeat scans and is intended to stop with Ctrl+C.
-5. The expected report location is `output\latest.html`.
+## Install on Windows
 
-The package also accepts `py -3 main.py` for one run and `py -3 main.py --watch` for monitoring from PowerShell in the extracted folder.
+1. Download and extract the [v2.0.0 Windows ZIP](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v2.0.0/PC-Deal-Scanner-Windows-v2.0.0.zip).
+2. Install Python 3.11 or newer and enable **Add Python to PATH**.
+3. Run `INSTALL.bat` once to create `.venv` and install dependencies.
+4. Run `RUN_SCAN.bat` for one scan or `WATCH.bat` for continuous monitoring; press **Ctrl+C** to stop watch mode.
 
-> [!WARNING]
-> The currently published `v1.0.0` package is an alpha snapshot with a known startup blocker: `run_once()` calls `setup_db()`, which is not defined in that source. A scan therefore stops before report generation. Check the release notes before downloading; a successful scan is not verified for this package.
-
-## Configuration and benchmarks
-
-The release package includes `config.yaml` for search queries, scan interval, request timeout and currency rates. `benchmarks.csv` accepts trusted local reference values in this format:
-
-```csv
-model,currency,reference_price
-RTX 4070,EUR,450
-```
-
-Use the model spelling recognized by the package. Do not put credentials or private data in configuration.
+The dashboard is written to `output\latest.html`; local listing history is stored in `data\listings.sqlite3`. Edit `config.yaml` to change search terms, timing, and exchange rates. See the release README for configuration, scoring, tests, and troubleshooting details.
 
 ## Limitations
 
-- Search results are incomplete and may change or disappear as search engines re-index pages.
-- Marketplace HTML, URL formats and anti-bot controls can change or block automated requests.
-- The scanner does not bypass login pages, CAPTCHAs, access restrictions or private listings.
-- A URL pattern match does not prove a listing is available or trustworthy.
-- Deal ratings are only screening hints; verify details directly with the seller.
+Coverage depends on public search indexing and marketplace page access. Search markup and listing URL patterns may change; a valid-looking URL does not prove that a listing is live. The scanner does not bypass login, CAPTCHA, or anti-bot controls. Confirm important listing details manually.
 
-## License and contributions
+> **Historical release:** `v1.0.0` is preserved unchanged and contains its documented startup defect. Download **v2.0.0** for the repaired application.
 
-Licensed under the [MIT License](LICENSE). The main branch intentionally contains only this README and the license; download the project files from Releases. For project feedback, use GitHub Issues. Contributions can be proposed through pull requests when source is available in the repository history.
+## License
+
+[MIT](LICENSE)
