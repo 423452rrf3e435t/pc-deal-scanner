@@ -1,60 +1,55 @@
-# PC Deal Scanner 2.0.0
-
-**A cautious Windows scanner for PC hardware listings across the Baltic states and Poland.**
+# PC Deal Scanner 3.0.0
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+[![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/423452rrf3e435t/pc-deal-scanner?display_name=tag)](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/latest)
 
-## Download
+> **Get the stable release:** [Download PC-Deal-Scanner-Windows-v3.0.0.zip](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v3.0.0/PC-Deal-Scanner-Windows-v3.0.0.zip) · [Release notes](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/tag/v3.0.0)
 
-[**Download PC-Deal-Scanner-Windows-v2.0.0.zip**](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v2.0.0/PC-Deal-Scanner-Windows-v2.0.0.zip) · [Browse all releases](https://github.com/423452rrf3e435t/pc-deal-scanner/releases)
+PC Deal Scanner is a local Windows application for discovering PC-hardware listings from marketplaces that permit automated access. It keeps crawl queues and price history in SQLite and generates a searchable offline dashboard. It uses no paid scraping API, cloud service, proxy rotation, CAPTCHA workaround, or login automation.
 
-The `main` branch is intentionally a clean landing page with only this README and the MIT license. The complete application, configuration, tests, and Windows package are published in GitHub Releases.
+## Features
 
-## What it does
+- Asynchronous `httpx` crawling with per-site pacing, robots checks, pagination, bounded retries, durable queues, and incremental listing refresh.
+- Marketplace-specific adapters that fail closed when access is prohibited or cannot be verified.
+- Hardware model recognition, condition-aware comparison, EUR price history, suspicious-price safeguards, and evidence-based deal confidence.
+- Local HTML dashboard for new listings, price drops, marketplace status, filters, availability, and historical prices.
+- Optional Windows notifications, explicit manual-review handoff, CSV import of user-provided links, and graceful watch-mode stop.
+- Windows installation and run scripts; no development tools are required.
 
-PC Deal Scanner searches public Bing results, keeps only recognized direct listing URLs, extracts listing details when accessible, and creates a local dark HTML dashboard with EUR-normalized prices and SQLite price history. It records per-source search results and failures instead of claiming a marketplace is available when it cannot verify that.
+## Marketplace access
 
-### Supported marketplaces
+Only SS.lv is enabled for direct crawling. The other adapters remain disabled; the scanner does not use a search engine to work around marketplace restrictions.
 
-| Marketplace | Country |
-|---|---|
-| [Skelbiu.lt](https://www.skelbiu.lt/) | Lithuania (searched first) |
-| [Vinted.lt](https://www.vinted.lt/) | Lithuania |
-| [SS.lv](https://www.ss.lv/) | Latvia |
-| [Osta.ee](https://www.osta.ee/) | Estonia |
-| [OLX.pl](https://www.olx.pl/) | Poland |
+| Marketplace | Country | Status |
+|---|---|---|
+| [SS.lv](https://www.ss.lv/) | Latvia | **Active, read-only.** Public search and listing pages; robots checks and conservative request pacing apply. |
+| [Skelbiu.lt](https://www.skelbiu.lt/) | Lithuania | **Disabled.** Published rules restrict automated scraping without authorization. |
+| [Vinted.lt](https://www.vinted.lt/) | Lithuania | **Disabled.** Unauthorized crawling is restricted; no public marketplace-search API was identified. |
+| [Osta.ee](https://www.osta.ee/) | Estonia | **Disabled.** Automated-access rules could not be verified. |
+| [OLX.pl](https://www.olx.pl/) | Poland | **Disabled.** Public search access is restricted; its partner API requires approval. |
 
-### Hardware
+A bounded live SS.lv check returned 60 distinct direct listing URLs across two result pages; one listing detail page was separately verified. These are test observations, not a promise of availability or complete coverage. No live crawling was performed against the four disabled marketplaces. If a site denies access, returns a rate limit, or requires verification, the scanner pauses that source rather than attempting to bypass controls.
 
-Searches cover NVIDIA and AMD graphics cards; Intel Core, Ryzen, EPYC, and Xeon processors; DDR4/DDR5 and ECC RAM; motherboards and server boards; NVMe/SATA SSDs and HDDs; power supplies, coolers, cases, complete gaming PCs, servers, workstations, and enterprise components.
+## Hardware and deal analysis
 
-## Version 2.0.0
+Searches cover GPUs (including selected workstation models), Intel Core, Ryzen, EPYC and Xeon CPUs, DDR4/DDR5/ECC RAM, motherboards, NVMe/SATA SSDs, HDDs, power supplies, coolers, cases, complete PCs, workstations, servers and components.
 
-The upgrade adds SQLite migration and price history, canonical listing deduplication, stricter URL and Bing-redirect validation, more hardware model recognition, per-marketplace search reporting, partial-failure handling, and an interactive dashboard with filters and sorting. Windows launchers create and use a project-local Python environment. The release includes an offline automated test suite.
+Deal comparisons require the same recognized model, category and condition, with sufficient comparable listings or a configured benchmark. Damaged, incomplete, stale, suspiciously cheap, or unclear listings are not presented as verified bargains. Cross-market comparisons are limited while only one marketplace is enabled. Ratings are screening hints, not valuations or purchase recommendations; verify seller, item condition, delivery, and availability yourself.
 
-## Deal ratings
+## Install on Windows 11
 
-Comparisons require the same recognized model and condition. The reference is a configured condition-specific benchmark or a median from at least three other exact-model listings across two or more marketplaces. Stale, unclear, damaged, incomplete, or poorly supported listings require manual verification; unusually low prices are marked **SUSPICIOUS** rather than treated as bargains. EUR conversion rates, including PLN, are configurable.
+1. Install Python 3.11 or newer and enable **Add Python to PATH**.
+2. Download and extract the [Windows ZIP](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v3.0.0/PC-Deal-Scanner-Windows-v3.0.0.zip).
+3. Run `INSTALL.bat` once.
+4. Run `RUN_SCAN.bat` for one scan or `WATCH.bat` for continuous monitoring. Press **Ctrl+C** to stop watch mode.
 
-Ratings are screening hints, not appraisals. Verify item condition, exact specifications, seller, availability, shipping, and payment protections yourself.
+The report is written to `output\latest.html`; local listing and price history is kept in `data\listings.sqlite3`. Edit `config.yaml` for watchlists, pacing, and notification settings. The release includes the full README, source, configuration, and offline tests.
 
-## Install on Windows
+## Safety and limitations
 
-1. Download and extract the [v2.0.0 Windows ZIP](https://github.com/423452rrf3e435t/pc-deal-scanner/releases/download/v2.0.0/PC-Deal-Scanner-Windows-v2.0.0.zip).
-2. Install Python 3.11 or newer and enable **Add Python to PATH**.
-3. Run `INSTALL.bat` once to create `.venv` and install dependencies.
-4. Run `RUN_SCAN.bat` for one scan or `WATCH.bat` for continuous monitoring; press **Ctrl+C** to stop watch mode.
-
-The dashboard is written to `output\latest.html`; local listing history is stored in `data\listings.sqlite3`. Edit `config.yaml` to change search terms, timing, and exchange rates. See the release README for configuration, scoring, tests, and troubleshooting details.
-
-## Limitations
-
-Coverage depends on public search indexing and marketplace page access. Search markup and listing URL patterns may change; a valid-looking URL does not prove that a listing is live. The scanner does not bypass login, CAPTCHA, or anti-bot controls. Confirm important listing details manually.
-
-> **Historical release:** `v1.0.0` is preserved unchanged and contains its documented startup defect. Download **v2.0.0** for the repaired application.
+The crawler is read-only and respects site access rules. It does not solve CAPTCHAs, automate login, collect seller contact details, rotate proxies, or evade blocks. A manual-review link may be shown when a source requires a human to inspect access; retry is explicit and must be permitted. Marketplace HTML and listing availability can change, and the dashboard is not a guarantee that a listing remains live. Test fixtures are synthetic and are never inserted into a normal scan report.
 
 ## License
 
